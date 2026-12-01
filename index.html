@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chuyển Đổi H.264 Sang MP4 Offline</title>
+    <!-- Tải Tailwind CSS để tạo giao diện hiện đại, tương thích đa thiết bị -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    },
+                    colors: {
+                        darkbg: '#0b0f19',
+                        cardbg: '#131a2a',
+                        bordercol: '#1e293b'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* CSS bổ sung đảm bảo hoạt động đẹp mắt kể cả khi không tải được font ngoài lúc offline */
+        body {
+            background-color: #0b0f19;
+            color: #f1f5f9;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Tùy chỉnh thanh cuộn */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b0f19;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* Hiệu ứng kéo thả */
+        .drop-zone-active {
+            border-color: #38bdf8 !important;
+            background-color: rgba(56, 189, 248, 0.08) !important;
+            transform: scale(1.01);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-sky-500 selection:text-white">
+
+    <!-- Thanh điều hướng trên cùng -->
+    <header class="sticky top-0 z-30 bg-[#0b0f19]/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 sm:px-6">
+        <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+                    <!-- Icon Video SVG -->
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-white tracking-tight leading-tight">H.264 → MP4 Converter</h1>
+                    <div class="flex items-center gap-1.5 text-xs text-emerald-400 font-medium">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span>100% Offline • Không mất chất lượng</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nút Hướng dẫn Offline & Lưu file -->
+            <button id="btnShowGuide" type="button" class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition flex items-center gap-1.5 shrink-0">
+                <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Dùng Offline</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-6 sm:px-6 space-y-6">
+
+        <!-- Hộp thông báo trạng thái (Thay thế cho alert) -->
+        <div id="toastContainer" class="fixed bottom-5 right-5 left-5 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+        <!-- Bảng điều khiển cấu hình -->
+        <section class="bg-[#131a2a] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                        </svg>
+                        Cấu hình tốc độ khung hình (FPS)
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-1">
+                        File camera/raw <code class="text-sky-300">.h264</code> thường không lưu sẵn FPS. Hãy chọn tốc độ chuẩn của nguồn phát.
+                    </p>
+                </div>
+
+                <!-- Bộ chọn FPS -->
+                <div class="flex items-center gap-2 self-start sm:self-center w-full sm:w-auto">
+                    <label for="fpsSelect" class="text-xs font-medium text-slate-300 whitespace-nowrap">Tốc độ FPS:</label>
+                    <select id="fpsSelect" class="w-full sm:w-36 bg-slate-900 border border-slate-700 text-white text-sm rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-500 transition cursor-pointer">
+                        <option value="15">15 FPS (Camera)</option>
+                        <option value="20">20 FPS</option>
+                        <option value="24">24 FPS (Điện ảnh)</option>
+                        <option value="25" selected>25 FPS (PAL / Mặc định)</option>
+                        <option value="30">30 FPS (NTSC / Phổ biến)</option>
+                        <option value="50">50 FPS</option>
+                        <option value="60">60 FPS (Mượt)</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- Khu vực Kéo thả / Chọn File -->
+        <section>
+            <div id="dropZone" class="relative group border-2 border-dashed border-slate-700 hover:border-sky-500/70 bg-[#131a2a]/60 hover:bg-[#131a2a] rounded-2xl p-6 sm:p-10 text-center transition-all duration-200 cursor-pointer select-none">
+                <!-- Input file tương thích tốt nhất với iOS Safari & Android/PC -->
+                <input type="file" id="fileInput" multiple accept=".h264,.264,video/h264,application/octet-stream,*/*" class="hidden">
+                
+                <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-800/90 group-hover:bg-sky-500/15 border border-slate-700 group-hover:border-sky-500/40 flex items-center justify-center transition">
+                    <svg class="w-8 h-8 text-sky-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
+                </div>
+
+                <h3 class="text-base sm:text-lg font-semibold text-white mb-1">
+                    Chạm để chọn hoặc kéo thả file <span class="text-sky-400">.h264 / .264</span>
+                </h3>
+                <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto mb-5">
+                    Hỗ trợ chọn nhiều file cùng lúc. Dữ liệu được đóng gói trực tiếp trong bộ nhớ thiết bị, không tải lên máy chủ.
+                </p>
+
+                <button type="button" id="btnPickFiles" class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 active:scale-95 text-white font-semibold text-sm shadow-lg shadow-sky-500/25 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Chọn File Video Thô</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Thanh công cụ hàng loạt (Chỉ hiện khi có file) -->
+        <section id="batchToolbar" class="hidden bg-[#131a2a] border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div class="flex items-center justify-between sm:justify-start gap-3">
+                <span id="fileCountBadge" class="px-3 py-1 rounded-lg bg-slate-800 text-sky-400 text-xs font-bold border border-slate-700">
+                    0 file
+                </span>
+                <button id="btnClearAll" type="button" class="text-xs text-rose-400 hover:text-rose-300 font-medium py-1.5 px-2.5 rounded-lg hover:bg-rose-500/10 transition">
+                    Xóa danh sách
+                </button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:flex items-center gap-2.5">
+                <button id="btnConvertAll" type="button" class="px-4 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-95 text-white text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 shadow-md shadow-sky-600/20">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                    <span>Chuyển Đổi Tất Cả</span>
+                </button>
+
+                <button id="btnDownloadAll" type="button" disabled class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed active:scale-95 text-white text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>Tải Tất Cả (.MP4)</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Danh sách file đã chọn -->
+        <section id="fileListContainer" class="space-y-3">
+            <!-- Các thẻ file sẽ được render bằng JavaScript tại đây -->
+        </section>
+
+    </main>
+
+    <!-- Chân trang & Bản quyền -->
+    <footer class="border-t border-slate-800/80 bg-[#090d16] py-5 px-4 text-center mt-10">
+        <p class="text-xs text-slate-400">
+            Công cụ đóng gói ISO-BMFF (MP4 Remuxer) chạy hoàn toàn trên trình duyệt của bạn.
+        </p>
+        <p class="text-xs font-bold tracking-widest text-slate-300 mt-1.5 uppercase">
+            MADE BY MR LEVI'S
+        </p>
+    </footer>
+
+    <!-- Modal Xem Trước Video (Preview) -->
+    <div id="previewModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#131a2a] border border-slate-700 rounded-2xl w-full max-w-3xl overflow-hidden shadow-2xl flex flex-col">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+                <div class="truncate pr-3">
+                    <h3 id="previewTitle" class="text-sm font-semibold text-white truncate">Xem trước video</h3>
+                    <p id="previewMeta" class="text-xs text-slate-400"></p>
+                </div>
+                <button id="btnClosePreview" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="bg-black flex items-center justify-center relative aspect-video max-h-[65vh]">
+                <!-- playsinline cực kỳ quan trọng để phát video mượt trên iPhone Safari -->
+                <video id="previewVideo" controls playsinline class="w-full h-full object-contain"></video>
+            </div>
+
+            <div class="p-4 bg-[#0f1523] border-t border-slate-800 flex items-center justify-end gap-3">
+                <button id="btnClosePreviewBottom" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium transition">
+                    Đóng
+                </button>
+                <a id="btnDownloadFromPreview" href="#" download="video.mp4" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>Lưu Video Về Máy</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Hướng Dẫn Lưu File & Sử Dụng Offline -->
+    <div id="guideModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#131a2a] border border-slate-700 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                    <span>Hướng Dẫn Chạy Offline 100%</span>
+                </h3>
+                <button id="btnCloseGuide" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed max-h-[75vh] overflow-y-auto">
+                <div class="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-200">
+                    Ứng dụng này tích hợp sẵn bộ giải mã NAL Unit & đóng gói MP4 bằng JavaScript thuần. Bạn có thể lưu thành 1 file duy nhất để dùng khi không có mạng!
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-white mb-1">1. Trên Máy Tính (Windows / macOS):</h4>
+                    <ul class="list-disc pl-5 space-y-1 text-slate-400">
+                        <li>Nhấn nút <strong>"Tải Bản Offline (.HTML)"</strong> bên dưới hoặc nhấn tổ hợp phím <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">Ctrl + S</kbd> (Mac: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">Cmd + S</kbd>).</li>
+                        <li>Lưu file về máy. Bất cứ khi nào cần dùng, chỉ cần nhấp đúp mở file bằng Chrome, Edge hoặc Safari kể cả khi ngắt Wi-Fi.</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-white mb-1">2. Trên Điện Thoại iPhone / iPad (iOS):</h4>
+                    <ul class="list-disc pl-5 space-y-1 text-slate-400">
+                        <li>Nhấn nút <strong>"Tải Bản Offline (.HTML)"</strong> bên dưới để lưu vào ứng dụng <strong>Tệp (Files)</strong> trên iPhone.</li>
+                        <li>Mở ứng dụng <strong>Tệp (Files)</strong> → chạm vào file HTML đã lưu → Safari sẽ mở ứng dụng ngay lập tức hoàn toàn offline.</li>
+                        <li>Sau khi chuyển đổi xong, nhấn <strong>Lưu Video</strong> và chọn <em>"Lưu vào Tệp"</em> hoặc nhấn nút Chia sẻ → <em>"Lưu Video"</em> để đưa vào Thư viện Ảnh.</li>
+                    </ul>
+                </div>
+
+                <div class="pt-2">
+                    <button id="btnDownloadAppHtml" type="button" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 active:scale-95 text-white font-semibold text-sm shadow-lg transition flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>Tải Bản Offline (.HTML) Về Máy</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- LÕI XỬ LÝ H.264 ANNEX-B PARSER & ISO-BMFF (MP4) REMUXER THUẦN JS      -->
+    <!-- ===================================================================== -->
+    <script>
+    /**
+     * Bộ đọc bit (BitReader) phục vụ giải mã Exp-Golomb trong tiêu đề SPS của luồng H.264
+     * Giúp trích xuất chính xác chiều rộng (Width) và chiều cao (Height) thực tế của video.
+     */
+    class BitReader {
+        constructor(uint8Array) {
+            this.data = uint8Array;
+            this.byteOffset = 0;
+            this.bitOffset = 0;
+        }
+
+        readBit() {
+            if (this.byteOffset >= this.data.length) return 0;
+            const bit = (this.data[this.byteOffset] >> (7 - this.bitOffset)) & 1;
+            this.bitOffset++;
+            if (this.bitOffset === 8) {
+                this.bitOffset = 0;
+                this.byteOffset++;
+            }
+            return bit;
+        }
+
+        readBits(n) {
+            let val = 0;
+            for (let i = 0; i < n; i++) {
+                val = (val << 1) | this.readBit();
+            }
+            return val;
+        }
+
+        readUE() {
+            let zeros = 0;
+            while (this.readBit() === 0 && zeros < 32) {
+                zeros++;
+            }
+            if (zeros === 0) return 0;
+            const suffix = this.readBits(zeros);
+            return (1 << zeros) - 1 + suffix;
+        }
+
+        readSE() {
+            const ue = this.readUE();
+            return (ue & 1) ? ((ue + 1) >> 1) : -(ue >> 1);
+        }
+    }
+
+    /**
+     * Loại bỏ byte chống giả mạo mã bắt đầu (Emulation Prevention Bytes: 0x00 0x00 0x03 -> 0x00 0x00)
+     * để phân tích chính xác thông số SPS (Sequence Parameter Set).
+     */
+    function removeEmulationPreventionBytes(nalData) {
+        const out = [];
+        const len = nalData.length;
+        for (let i = 0; i < len; i++) {
+            if (i + 2 < len && nalData[i] === 0x00 && nalData[i + 1] === 0x00 && nalData[i + 2] === 0x03) {
+                out.push(0x00, 0x00);
+                i += 2;
+            } else {
+                out.push(nalData[i]);
+            }
+        }
+        return new Uint8Array(out);
+    }
+
+    /**
+     * Giải mã SPS (NAL type 7) để lấy độ phân giải thực tế của luồng H.264
+     */
+    function parseSPSDimensions(spsNal) {
+        try {
+            // Bỏ byte đầu tiên (NAL header) và giải mã RBSP
+            const rbsp = removeEmulationPreventionBytes(spsNal.subarray(1));
+            const br = new BitReader(rbsp);
+
+            const profileIdc = br.readBits(8);
+            br.readBits(8); // constraint_set flags + reserved
+            br.readBits(8); // level_idc
+            br.readUE();    // seq_parameter_set_id
+
+            if ([100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135].includes(profileIdc)) {
+                const chromaFormatIdc = br.readUE();
+                if (chromaFormatIdc === 3) {
+                    br.readBit(); // separate_colour_plane_flag
+                }
+                br.readUE(); // bit_depth_luma_minus8
+                br.readUE(); // bit_depth_chroma_minus8
+                br.readBit(); // qpprime_y_zero_transform_bypass_flag
+                const seqScalingMatrixPresentFlag = br.readBit();
+                if (seqScalingMatrixPresentFlag) {
+                    const count = (chromaFormatIdc !== 3) ? 8 : 12;
+                    for (let i = 0; i < count; i++) {
+                        if (br.readBit()) {
+                            const sizeOfScalingList = (i < 6) ? 16 : 64;
+                            let lastScale = 8, nextScale = 8;
+                            for (let j = 0; j < sizeOfScalingList; j++) {
+                                if (nextScale !== 0) {
+                                    const deltaScale = br.readSE();
+                                    nextScale = (lastScale + deltaScale + 256) % 256;
+                                }
+                                lastScale = (nextScale === 0) ? lastScale : nextScale;
+                            }
+                        }
+                    }
+                }
+            }
+
+            br.readUE(); // log2_max_frame_num_minus4
+            const picOrderCntType = br.readUE();
+            if (picOrderCntType === 0) {
+                br.readUE(); // log2_max_pic_order_cnt_lsb_minus4
+            } else if (picOrderCntType === 1) {
+                br.readBit(); // delta_pic_order_always_zero_flag
+                br.readSE();  // offset_for_non_ref_pic
+                br.readSE();  // offset_for_top_to_bottom_field
+                const numRefFramesInPicOrderCntCycle = br.readUE();
+                for (let i = 0; i < numRefFramesInPicOrderCntCycle; i++) {
+                    br.readSE();
+                }
+            }
+
+            br.readUE(); // max_num_ref_frames
+            br.readBit(); // gaps_in_frame_num_value_allowed_flag
+
+            const picWidthInMbsMinus1 = br.readUE();
+            const picHeightInMapUnitsMinus1 = br.readUE();
+            const frameMbsOnlyFlag = br.readBit();
+            if (!frameMbsOnlyFlag) {
+                br.readBit(); // mb_adaptive_frame_field_flag
+            }
+            br.readBit(); // direct_8x8_inference_flag
+
+            let frameCropLeftOffset = 0, frameCropRightOffset = 0;
+            let frameCropTopOffset = 0, frameCropBottomOffset = 0;
+            const frameCroppingFlag = br.readBit();
+            if (frameCroppingFlag) {
+                frameCropLeftOffset = br.readUE();
+                frameCropRightOffset = br.readUE();
+                frameCropTopOffset = br.readUE();
+                frameCropBottomOffset = br.readUE();
+            }
+
+            const width = ((picWidthInMbsMinus1 + 1) * 16) - (frameCropLeftOffset + frameCropRightOffset) * 2;
+            const height = ((2 - frameMbsOnlyFlag) * (picHeightInMapUnitsMinus1 + 1) * 16) - (frameCropTopOffset + frameCropBottomOffset) * 2;
+
+            if (width > 0 && height > 0 && width <= 7680 && height <= 4320) {
+                return { width, height };
+            }
+        } catch (e) {
+            console.warn("Không thể đọc chi tiết SPS, dùng kích thước mặc định 1920x1080:", e);
+        }
+        return { width: 1920, height: 1080 };
+    }
+
+    /**
+     * Tách luồng byte H.264 Annex-B (phân cách bằng 0x000001 hoặc 0x00000001) thành các NAL Unit riêng biệt
+     */
+    function extractNalUnits(buffer) {
+        const data = new Uint8Array(buffer);
+        const len = data.length;
+        const nals = [];
+        let nalStart = -1;
+        let i = 0;
+
+        while (i < len) {
+            // Tìm mã bắt đầu 0x000001 hoặc 0x00000001
+            if (i + 2 < len && data[i] === 0x00 && data[i + 1] === 0x00) {
+                if (data[i + 2] === 0x01) {
+                    if (nalStart !== -1 && i > nalStart) {
+                        nals.push(data.subarray(nalStart, i));
+                    }
+                    nalStart = i + 3;
+                    i += 3;
+                    continue;
+                } else if (i + 3 < len && data[i + 2] === 0x00 && data[i + 3] === 0x01) {
+                    if (nalStart !== -1 && i > nalStart) {
+                        nals.push(data.subarray(nalStart, i));
+                    }
+                    nalStart = i + 4;
+                    i += 4;
+                    continue;
+                }
+            }
+            i++;
+        }
+
+        if (nalStart !== -1 && nalStart < len) {
+            nals.push(data.subarray(nalStart, len));
+        }
+
+        return nals;
+    }
+
+    /**
+     * Các hàm tiện ích ghi dữ liệu nhị phân Big-Endian cho cấu trúc hộp (Box/Atom) chuẩn ISO-BMFF (MP4)
+     */
+    function writeUint32(arr, val) {
+        arr.push((val >>> 24) & 0xff, (val >>> 16) & 0xff, (val >>> 8) & 0xff, val & 0xff);
+    }
+
+    function writeUint16(arr, val) {
+        arr.push((val >>> 8) & 0xff, val & 0xff);
+    }
+
+    function writeString(arr, str) {
+        for (let i = 0; i < str.length; i++) {
+            arr.push(str.charCodeAt(i));
+        }
+    }
+
+    function makeBox(type, payloadArrays) {
+        let totalPayloadLen = 0;
+        for (const p of payloadArrays) {
+            totalPayloadLen += p.length;
+        }
+        const totalSize = 8 + totalPayloadLen;
+        const box = new Uint8Array(totalSize);
+        const view = new DataView(box.buffer);
+        view.setUint32(0, totalSize, false);
+        box[4] = type.charCodeAt(0);
+        box[5] = type.charCodeAt(1);
+        box[6] = type.charCodeAt(2);
+        box[7] = type.charCodeAt(3);
+
+        let offset = 8;
+        for (const p of payloadArrays) {
+            box.set(p, offset);
+            offset += p.length;
+        }
+        return box;
+    }
+
+    /**
+     * Bộ đóng gói chính: Chuyển đổi luồng H.264 Annex-B sang định dạng MP4 (AVCC) hoàn chỉnh
+     * Hỗ trợ tương thích tuyệt đối với QuickTime / iOS Safari / Chrome / VLC / Windows Media Player.
+     */
+    async function remuxH264ToMp4(arrayBuffer, fps = 25, onProgress = () => {}) {
+        onProgress(10);
+        // Nhường luồng UI cập nhật giao diện
+        await new Promise(r => setTimeout(r, 15));
+
+        const nals = extractNalUnits(arrayBuffer);
+        if (!nals || nals.length === 0) {
+            throw new Error("Không tìm thấy dữ liệu luồng H.264 hợp lệ trong file.");
+        }
+
+        onProgress(35);
+        await new Promise(r => setTimeout(r, 10));
+
+        let sps = null;
+        let pps = null;
+        const samples = []; // Mỗi sample đại diện cho 1 khung hình video (Access Unit)
+        let currentFrameNals = [];
+        let currentFrameIsKeyframe = false;
+
+        // Gom các NAL unit thành từng khung hình hoàn chỉnh (Access Units)
+        for (let i = 0; i < nals.length; i++) {
+            const nal = nals[i];
+            if (nal.length === 0) continue;
+
+            const nalType = nal[0] & 0x1f;
+
+            if (nalType === 7) { // SPS
+                if (!sps) sps = nal;
+                continue;
+            }
+            if (nalType === 8) { // PPS
+                if (!pps) pps = nal;
+                continue;
+            }
+            if (nalType === 9) { // AUD (Access Unit Delimiter) - dấu hiệu sang frame mới
+                if (currentFrameNals.length > 0) {
+                    samples.push({ nals: currentFrameNals, isKeyframe: currentFrameIsKeyframe });
+                    currentFrameNals = [];
+                    currentFrameIsKeyframe = false;
+                }
+                continue;
+            }
+
+            // Các NAL chứa dữ liệu hình ảnh: Slice (1), Data Partition (2,3,4), IDR Keyframe (5)
+            if (nalType >= 1 && nalType <= 5) {
+                // Kiểm tra first_mb_in_slice == 0 (bit cao nhất sau NAL header là 1 trong Exp-Golomb UE(0))
+                // Nếu đã có slice trong frame hiện tại và gặp slice đầu tiên của frame mới -> chốt frame cũ
+                const isFirstSliceOfFrame = nal.length > 1 && ((nal[1] & 0x80) !== 0);
+                if (isFirstSliceOfFrame && currentFrameNals.length > 0) {
+                    samples.push({ nals: currentFrameNals, isKeyframe: currentFrameIsKeyframe });
+                    currentFrameNals = [];
+                    currentFrameIsKeyframe = false;
+                }
+
+                if (nalType === 5) {
+                    currentFrameIsKeyframe = true;
+                }
+                currentFrameNals.push(nal);
+            } else if (nalType === 6) {
+                // SEI (Supplemental Enhancement Information)
+                currentFrameNals.push(nal);
+            }
+        }
+
+        // Đẩy khung hình cuối cùng nếu còn
+        if (currentFrameNals.length > 0) {
+            samples.push({ nals: currentFrameNals, isKeyframe: currentFrameIsKeyframe });
+        }
+
+        if (!sps || !pps) {
+            throw new Error("Thiếu thông số tiêu đề SPS/PPS trong luồng H.264. File có thể bị hỏng hoặc không phải luồng H.264 chuẩn.");
+        }
+
+        if (samples.length === 0) {
+            throw new Error("Không tìm thấy khung hình video nào trong file.");
+        }
+
+        // Đảm bảo frame đầu tiên được đánh dấu keyframe nếu có dữ liệu
+        if (!samples.some(s => s.isKeyframe)) {
+            samples[0].isKeyframe = true;
+        }
+
+        onProgress(60);
+        await new Promise(r => setTimeout(r, 10));
+
+        // Đọc độ phân giải từ SPS
+        const { width, height } = parseSPSDimensions(sps);
+
+        // Tính toán kích thước phần dữ liệu hình ảnh (mdat) với định dạng AVCC (4 byte độ dài + dữ liệu NAL)
+        let mdatPayloadSize = 0;
+        const sampleSizes = new Uint32Array(samples.length);
+
+        for (let i = 0; i < samples.length; i++) {
+            let frameSize = 0;
+            for (const nal of samples[i].nals) {
+                frameSize += 4 + nal.length;
+            }
+            sampleSizes[i] = frameSize;
+            mdatPayloadSize += frameSize;
+        }
+
+        // Thiết lập Timescale chuẩn cho MP4 (90000 Hz)
+        const timescale = 90000;
+        const sampleDelta = Math.round(timescale / fps);
+        const totalDuration = samples.length * sampleDelta;
+
+        // 1. Tạo hộp 'ftyp' (File Type Box)
+        const ftypBytes = [];
+        writeString(ftypBytes, 'isom'); // major_brand
+        writeUint32(ftypBytes, 512);    // minor_version
+        writeString(ftypBytes, 'isomiso2avc1mp41'); // compatible_brands
+        const ftypBox = makeBox('ftyp', [new Uint8Array(ftypBytes)]);
+
+        // 2. Tạo hộp 'mvhd' (Movie Header Box)
+        const mvhdBytes = [];
+        writeUint32(mvhdBytes, 0); // version & flags
+        writeUint32(mvhdBytes, 0); // creation_time
+        writeUint32(mvhdBytes, 0); // modification_time
+        writeUint32(mvhdBytes, timescale);
+        writeUint32(mvhdBytes, totalDuration);
+        writeUint32(mvhdBytes, 0x00010000); // rate = 1.0
+        writeUint16(mvhdBytes, 0x0100);     // volume = 1.0
+        writeUint16(mvhdBytes, 0);          // reserved
+        writeUint32(mvhdBytes, 0);          // reserved
+        writeUint32(mvhdBytes, 0);          // reserved
+        // Matrix (Unity matrix)
+        const unityMatrix = [0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000];
+        for (const m of unityMatrix) writeUint32(mvhdBytes, m);
+        for (let i = 0; i < 6; i++) writeUint32(mvhdBytes, 0); // pre_defined
+        writeUint32(mvhdBytes, 2); // next_track_ID
+        const mvhdBox = makeBox('mvhd', [new Uint8Array(mvhdBytes)]);
+
+        // 3. Tạo hộp 'tkhd' (Track Header Box)
+        const tkhdBytes = [];
+        writeUint32(tkhdBytes, 0x00000003); // version 0, flags = 3 (track enabled + in movie)
+        writeUint32(tkhdBytes, 0); // creation_time
+        writeUint32(tkhdBytes, 0); // modification_time
+        writeUint32(tkhdBytes, 1); // track_ID = 1
+        writeUint32(tkhdBytes, 0); // reserved
+        writeUint32(tkhdBytes, totalDuration);
+        writeUint32(tkhdBytes, 0); // reserved
+        writeUint32(tkhdBytes, 0); // reserved
+        writeUint16(tkhdBytes, 0); // layer
+        writeUint16(tkhdBytes, 0); // alternate_group
+        writeUint16(tkhdBytes, 0); // volume (video = 0)
+        writeUint16(tkhdBytes, 0); // reserved
+        for (const m of unityMatrix) writeUint32(tkhdBytes, m);
+        writeUint32(tkhdBytes, (width << 16) >>> 0);  // width (16.16 fixed point)
+        writeUint32(tkhdBytes, (height << 16) >>> 0); // height (16.16 fixed point)
+        const tkhdBox = makeBox('tkhd', [new Uint8Array(tkhdBytes)]);
+
+        // 4. Tạo hộp 'mdhd' (Media Header Box)
+        const mdhdBytes = [];
+        writeUint32(mdhdBytes, 0); // version & flags
+        writeUint32(mdhdBytes, 0); // creation_time
+        writeUint32(mdhdBytes, 0); // modification_time
+        writeUint32(mdhdBytes, timescale);
+        writeUint32(mdhdBytes, totalDuration);
+        writeUint16(mdhdBytes, 0x55c4); // language ('und')
+        writeUint16(mdhdBytes, 0);      // pre_defined
+        const mdhdBox = makeBox('mdhd', [new Uint8Array(mdhdBytes)]);
+
+        // 5. Tạo hộp 'hdlr' (Handler Reference Box)
+        const hdlrBytes = [];
+        writeUint32(hdlrBytes, 0); // version & flags
+        writeUint32(hdlrBytes, 0); // pre_defined
+        writeString(hdlrBytes, 'vide'); // handler_type
+        writeUint32(hdlrBytes, 0); // reserved
+        writeUint32(hdlrBytes, 0); // reserved
+        writeUint32(hdlrBytes, 0); // reserved
+        writeString(hdlrBytes, 'VideoHandler\0');
+        const hdlrBox = makeBox('hdlr', [new Uint8Array(hdlrBytes)]);
+
+        // 6. Tạo hộp 'vmhd' (Video Media Header Box)
+        const vmhdBytes = [];
+        writeUint32(vmhdBytes, 0x00000001); // version 0, flags = 1
+        writeUint16(vmhdBytes, 0); // graphicsmode
+        writeUint16(vmhdBytes, 0); // opcolor[0]
+        writeUint16(vmhdBytes, 0); // opcolor[1]
+        writeUint16(vmhdBytes, 0); // opcolor[2]
+        const vmhdBox = makeBox('vmhd', [new Uint8Array(vmhdBytes)]);
+
+        // 7. Tạo hộp 'dinf' -> 'dref' (Data Information Box)
+        const drefBytes = [];
+        writeUint32(drefBytes, 0); // version & flags
+        writeUint32(drefBytes, 1); // entry_count = 1
+        // 'url ' box (self-contained)
+        writeUint32(drefBytes, 12);
+        writeString(drefBytes, 'url ');
+        writeUint32(drefBytes, 0x00000001); // flag = 1 (media data is in the same file)
+        const drefBox = makeBox('dref', [new Uint8Array(drefBytes)]);
+        const dinfBox = makeBox('dinf', [drefBox]);
+
+        // 8. Tạo hộp 'avcC' (AVC Decoder Configuration Record) chứa SPS & PPS
+        const avccBytes = [];
+        avccBytes.push(1); // configurationVersion = 1
+        avccBytes.push(sps[1] || 0x42); // AVCProfileIndication
+        avccBytes.push(sps[2] || 0xc0); // profile_compatibility
+        avccBytes.push(sps[3] || 0x1e); // AVCLevelIndication
+        avccBytes.push(0xff); // lengthSizeMinusOne = 3 (tức là 4 bytes độ dài NAL)
+        avccBytes.push(0xe1); // numOfSequenceParameterSets = 1 (0xe0 | 1)
+        writeUint16(avccBytes, sps.length);
+        for (let i = 0; i < sps.length; i++) avccBytes.push(sps[i]);
+        avccBytes.push(1); // numOfPictureParameterSets = 1
+        writeUint16(avccBytes, pps.length);
+        for (let i = 0; i < pps.length; i++) avccBytes.push(pps[i]);
+        const avccBox = makeBox('avcC', [new Uint8Array(avccBytes)]);
+
+        // 9. Tạo hộp 'avc1' & 'stsd' (Sample Description Box)
+        const avc1Bytes = [];
+        for (let i = 0; i < 6; i++) avc1Bytes.push(0); // reserved
+        writeUint16(avc1Bytes, 1); // data_reference_index = 1
+        writeUint16(avc1Bytes, 0); // pre_defined
+        writeUint16(avc1Bytes, 0); // reserved
+        writeUint32(avc1Bytes, 0); // pre_defined
+        writeUint32(avc1Bytes, 0); // pre_defined
+        writeUint32(avc1Bytes, 0); // pre_defined
+        writeUint16(avc1Bytes, width);
+        writeUint16(avc1Bytes, height);
+        writeUint32(avc1Bytes, 0x00480000); // horizresolution = 72 dpi
+        writeUint32(avc1Bytes, 0x00480000); // vertresolution = 72 dpi
+        writeUint32(avc1Bytes, 0); // reserved
+        writeUint16(avc1Bytes, 1); // frame_count = 1
+        for (let i = 0; i < 32; i++) avc1Bytes.push(0); // compressorname (32 bytes)
+        writeUint16(avc1Bytes, 0x0018); // depth = 24
+        writeUint16(avc1Bytes, 0xffff); // pre_defined = -1
+        const avc1Box = makeBox('avc1', [new Uint8Array(avc1Bytes), avccBox]);
+
+        const stsdHeader = new Uint8Array(8); // version(4) + entry_count(4)
+        new DataView(stsdHeader.buffer).setUint32(4, 1, false);
+        const stsdBox = makeBox('stsd', [stsdHeader, avc1Box]);
+
+        // 10. Tạo hộp 'stts' (Decoding Time to Sample Box)
+        const sttsBytes = new Uint8Array(16);
+        const sttsView = new DataView(sttsBytes.buffer);
+        sttsView.setUint32(4, 1, false); // entry_count = 1
+        sttsView.setUint32(8, samples.length, false); // sample_count
+        sttsView.setUint32(12, sampleDelta, false); // sample_delta
+        const sttsBox = makeBox('stts', [sttsBytes]);
+
+        // 11. Tạo hộp 'stss' (Sync Sample Box - Danh sách các Keyframe IDR để tua video mượt)
+        const keyframeIndices = [];
+        for (let i = 0; i < samples.length; i++) {
+            if (samples[i].isKeyframe) {
+                keyframeIndices.push(i + 1); // Chỉ số trong MP4 bắt đầu từ 1
+            }
+        }
+        const stssBytes = new Uint8Array(8 + keyframeIndices.length * 4);
+        const stssView = new DataView(stssBytes.buffer);
+        stssView.setUint32(4, keyframeIndices.length, false);
+        for (let i = 0; i < keyframeIndices.length; i++) {
+            stssView.setUint32(8 + i * 4, keyframeIndices[i], false);
+        }
+        const stssBox = makeBox('stss', [stssBytes]);
+
+        // 12. Tạo hộp 'stsc' (Sample To Chunk Box - Gom toàn bộ sample vào 1 chunk duy nhất)
+        const stscBytes = new Uint8Array(20);
+        const stscView = new DataView(stscBytes.buffer);
+        stscView.setUint32(4, 1, false); // entry_count = 1
+        stscView.setUint32(8, 1, false); // first_chunk = 1
+        stscView.setUint32(12, samples.length, false); // samples_per_chunk
+        stscView.setUint32(16, 1, false); // sample_description_index = 1
+        const stscBox = makeBox('stsc', [stscBytes]);
+
+        // 13. Tạo hộp 'stsz' (Sample Size Box - Kích thước từng khung hình)
+        const stszBytes = new Uint8Array(12 + samples.length * 4);
+        const stszView = new DataView(stszBytes.buffer);
+        stszView.setUint32(4, 0, false); // sample_size = 0 (kích thước thay đổi theo từng frame)
+        stszView.setUint32(8, samples.length, false); // sample_count
+        for (let i = 0; i < samples.length; i++) {
+            stszView.setUint32(12 + i * 4, sampleSizes[i], false);
+        }
+        const stszBox = makeBox('stsz', [stszBytes]);
+
+        // 14. Tạo hộp 'stco' (Chunk Offset Box - Tạm thời đặt 0, sẽ tính chính xác sau khi biết kích thước moov)
+        const stcoBytes = new Uint8Array(12);
+        const stcoView = new DataView(stcoBytes.buffer);
+        stcoView.setUint32(4, 1, false); // entry_count = 1
+        const stcoBox = makeBox('stco', [stcoBytes]);
+
+        // Lắp ráp cây hộp: stbl -> minf -> mdia -> trak -> moov
+        const stblBox = makeBox('stbl', [stsdBox, sttsBox, stssBox, stscBox, stszBox, stcoBox]);
+        const minfBox = makeBox('minf', [vmhdBox, dinfBox, stblBox]);
+        const mdiaBox = makeBox('mdia', [mdhdBox, hdlrBox, minfBox]);
+        const trakBox = makeBox('trak', [tkhdBox, mdiaBox]);
+        const moovBox = makeBox('moov', [mvhdBox, trakBox]);
+
+        // Tính chính xác vị trí bắt đầu dữ liệu trong hộp 'mdat' (ngay sau ftyp + moov + 8 byte header của mdat)
+        const mdatDataOffset = ftypBox.length + moovBox.length + 8;
+        // Cập nhật lại giá trị chunk_offset vào cuối hộp moovBox (4 byte cuối cùng của stcoBox nằm ở cuối moovBox)
+        const moovView = new DataView(moovBox.buffer);
+        moovView.setUint32(moovBox.length - 4, mdatDataOffset, false);
+
+        onProgress(80);
+        await new Promise(r => setTimeout(r, 10));
+
+        // 15. Tạo hộp 'mdat' và ghi toàn bộ khung hình đã chuyển sang định dạng AVCC (4 byte độ dài + NAL)
+        const totalFileSize = ftypBox.length + moovBox.length + 8 + mdatPayloadSize;
+        const mp4Buffer = new Uint8Array(totalFileSize);
+
+        let writePos = 0;
+        mp4Buffer.set(ftypBox, writePos);
+        writePos += ftypBox.length;
+
+        mp4Buffer.set(moovBox, writePos);
+        writePos += moovBox.length;
+
+        // Ghi header hộp 'mdat'
+        const mdatTotalSize = 8 + mdatPayloadSize;
+        const mdatView = new DataView(mp4Buffer.buffer, writePos, 8);
+        mdatView.setUint32(0, mdatTotalSize, false);
+        mp4Buffer[writePos + 4] = 109; // 'm'
+        mp4Buffer[writePos + 5] = 100; // 'd'
+        mp4Buffer[writePos + 6] = 97;  // 'a'
+        mp4Buffer[writePos + 7] = 116; // 't'
+        writePos += 8;
+
+        // Ghi dữ liệu các NAL unit kèm 4-byte length prefix
+        const fullView = new DataView(mp4Buffer.buffer);
+        for (let i = 0; i < samples.length; i++) {
+            for (const nal of samples[i].nals) {
+                fullView.setUint32(writePos, nal.length, false);
+                writePos += 4;
+                mp4Buffer.set(nal, writePos);
+                writePos += nal.length;
+            }
+        }
+
+        onProgress(100);
+
+        const blob = new Blob([mp4Buffer], { type: 'video/mp4' });
+        const durationSec = (samples.length / fps).toFixed(1);
+
+        return {
+            blob,
+            url: URL.createObjectURL(blob),
+            width,
+            height,
+            frameCount: samples.length,
+            durationSec,
+            fps
+        };
+    }
+
+    // =====================================================================
+    // QUẢN LÝ TRẠNG THÁI GIAO DIỆN & TƯƠNG TÁC NGƯỜI DÙNG
+    // =====================================================================
+    const state = {
+        files: [], // Danh sách đối tượng: { id, file, name, size, status, progress, result, errorMsg }
+        isProcessing: false
+    };
+
+    // Các phần tử DOM
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const btnPickFiles = document.getElementById('btnPickFiles');
+    const fpsSelect = document.getElementById('fpsSelect');
+    const batchToolbar = document.getElementById('batchToolbar');
+    const fileCountBadge = document.getElementById('fileCountBadge');
+    const btnClearAll = document.getElementById('btnClearAll');
+    const btnConvertAll = document.getElementById('btnConvertAll');
+    const btnDownloadAll = document.getElementById('btnDownloadAll');
+    const fileListContainer = document.getElementById('fileListContainer');
+    const toastContainer = document.getElementById('toastContainer');
+
+    // Modal Preview
+    const previewModal = document.getElementById('previewModal');
+    const previewTitle = document.getElementById('previewTitle');
+    const previewMeta = document.getElementById('previewMeta');
+    const previewVideo = document.getElementById('previewVideo');
+    const btnClosePreview = document.getElementById('btnClosePreview');
+    const btnClosePreviewBottom = document.getElementById('btnClosePreviewBottom');
+    const btnDownloadFromPreview = document.getElementById('btnDownloadFromPreview');
+
+    // Modal Guide
+    const guideModal = document.getElementById('guideModal');
+    const btnShowGuide = document.getElementById('btnShowGuide');
+    const btnCloseGuide = document.getElementById('btnCloseGuide');
+    const btnDownloadAppHtml = document.getElementById('btnDownloadAppHtml');
+
+    // Hiển thị thông báo nhanh (Toast) thay thế cho alert()
+    function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        const colors = {
+            info: 'bg-slate-800 border-slate-700 text-slate-100',
+            success: 'bg-emerald-950/95 border-emerald-700 text-emerald-200',
+            error: 'bg-rose-950/95 border-rose-700 text-rose-200'
+        };
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        toastContainer.appendChild(toast);
+
+        requestAnimationFrame(() => {
+            toast.classList.remove('translate-y-2', 'opacity-0');
+        });
+
+        setTimeout(() => {
+            toast.classList.add('opacity-0', 'translate-y-2');
+            setTimeout(() => toast.remove(), 300);
+        }, 3200);
+    }
+
+    // Định dạng dung lượng file
+    function formatBytes(bytes) {
+        if (bytes === 0) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    // Đổi đuôi file sang .mp4
+    function getMp4FileName(originalName) {
+        return originalName.replace(/\.(h264|264|raw|bin)$/i, '') + '.mp4';
+    }
+
+    // Thêm danh sách file mới vào hàng đợi
+    function addFiles(fileList) {
+        if (!fileList || fileList.length === 0) return;
+
+        let addedCount = 0;
+        for (const file of fileList) {
+            const id = 'f_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
+            state.files.push({
+                id,
+                file,
+                name: file.name,
+                size: file.size,
+                status: 'waiting', // waiting | processing | done | error
+                progress: 0,
+                result: null,
+                errorMsg: ''
+            });
+            addedCount++;
+        }
+
+        renderFileList();
+        showToast(`Đã thêm ${addedCount} file vào danh sách.`, 'info');
+
+        // Tự động chuyển đổi ngay nếu người dùng vừa chọn file
+        convertAllPending();
+    }
+
+    // Chuyển đổi từng file theo ID
+    async function convertSingleFile(item) {
+        if (item.status === 'processing') return;
+
+        // Giải phóng URL cũ nếu chuyển đổi lại với FPS khác
+        if (item.result && item.result.url) {
+            URL.revokeObjectURL(item.result.url);
+            item.result = null;
+        }
+
+        item.status = 'processing';
+        item.progress = 5;
+        item.errorMsg = '';
+        updateItemUI(item);
+
+        try {
+            const fps = parseInt(fpsSelect.value, 10) || 25;
+            const buffer = await item.file.arrayBuffer();
+            const result = await remuxH264ToMp4(buffer, fps, (pct) => {
+                item.progress = pct;
+                updateItemUI(item);
+            });
+
+            item.status = 'done';
+            item.progress = 100;
+            item.result = result;
+        } catch (err) {
+            console.error(err);
+            item.status = 'error';
+            item.progress = 0;
+            item.errorMsg = err.message || 'Lỗi đóng gói dữ liệu H.264.';
+        }
+
+        updateItemUI(item);
+        updateBatchToolbar();
+    }
+
+    // Chuyển đổi tất cả file đang chờ hoặc chuyển đổi lại toàn bộ
+    async function convertAllPending(forceAll = false) {
+        if (state.isProcessing) return;
+        state.isProcessing = true;
+        btnConvertAll.disabled = true;
+
+        const targets = forceAll
+            ? state.files
+            : state.files.filter(f => f.status === 'waiting');
+
+        for (const item of targets) {
+            await convertSingleFile(item);
+        }
+
+        state.isProcessing = false;
+        btnConvertAll.disabled = false;
+        updateBatchToolbar();
+
+        const doneCount = targets.filter(f => f.status === 'done').length;
+        if (doneCount > 0) {
+            showToast(`Hoàn tất đóng gói ${doneCount} video MP4!`, 'success');
+        }
+    }
+
+    // Mở trình xem trước video
+    function openPreview(item) {
+        if (!item || !item.result) return;
+        const mp4Name = getMp4FileName(item.name);
+        previewTitle.textContent = mp4Name;
+        previewMeta.textContent = `${item.result.width}×${item.result.height} • ${item.result.fps} FPS • ${item.result.durationSec} giây • ${formatBytes(item.result.blob.size)}`;
+        previewVideo.src = item.result.url;
+        btnDownloadFromPreview.href = item.result.url;
+        btnDownloadFromPreview.download = mp4Name;
+
+        previewModal.classList.remove('hidden');
+        previewVideo.play().catch(() => {});
+    }
+
+    function closePreview() {
+        previewVideo.pause();
+        previewVideo.removeAttribute('src');
+        previewVideo.load();
+        previewModal.classList.add('hidden');
+    }
+
+    // Tải 1 file về máy
+    function triggerDownload(url, filename) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+
+    // Cập nhật thanh công cụ hàng loạt
+    function updateBatchToolbar() {
+        if (state.files.length === 0) {
+            batchToolbar.classList.add('hidden');
+            return;
+        }
+        batchToolbar.classList.remove('hidden');
+        const doneFiles = state.files.filter(f => f.status === 'done');
+        fileCountBadge.textContent = `${doneFiles.length}/${state.files.length} hoàn tất`;
+        btnDownloadAll.disabled = doneFiles.length === 0;
+    }
+
+    // Render toàn bộ danh sách file
+    function renderFileList() {
+        fileListContainer.innerHTML = '';
+        updateBatchToolbar();
+
+        for (const item of state.files) {
+            const card = document.createElement('div');
+            card.id = `card_${item.id}`;
+            card.className = 'bg-[#131a2a] border border-slate-800 rounded-2xl p-4 transition-all';
+            fileListContainer.appendChild(card);
+            updateItemUI(item);
+        }
+    }
+
+    // Cập nhật giao diện từng thẻ file mà không làm giật danh sách
+    function updateItemUI(item) {
+        const card = document.getElementById(`card_${item.id}`);
+        if (!card) return;
+
+        let statusBadge = '';
+        let progressColor = 'bg-sky-500';
+        let infoLine = `${formatBytes(item.size)}`;
+
+        if (item.status === 'waiting') {
+            statusBadge = `<span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-medium">Chờ xử lý</span>`;
+        } else if (item.status === 'processing') {
+            statusBadge = `<span class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-400 border border-sky-500/30 text-xs font-medium animate-pulse">Đang đóng gói... ${item.progress}%</span>`;
+        } else if (item.status === 'done' && item.result) {
+            statusBadge = `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-semibold">Hoàn tất</span>`;
+            progressColor = 'bg-emerald-500';
+            infoLine = `${formatBytes(item.result.blob.size)} • ${item.result.width}×${item.result.height} • ${item.result.fps} FPS • ${item.result.durationSec}s`;
+        } else if (item.status === 'error') {
+            statusBadge = `<span class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs font-semibold">Lỗi</span>`;
+            progressColor = 'bg-rose-500';
+        }
+
+        const mp4Name = getMp4FileName(item.name);
+
+        card.innerHTML = `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h4 class="text-sm font-semibold text-white truncate max-w-full" title="${item.name}">
+                            ${item.status === 'done' ? mp4Name : item.name}
+                        </h4>
+                        ${statusBadge}
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">${infoLine}</p>
+                    ${item.status === 'error' ? `<p class="text-xs text-rose-400 mt-1.5 bg-rose-950/40 px-2.5 py-1.5 rounded-lg border border-rose-800/50">${item.errorMsg}</p>` : ''}
+                </div>
+
+                <!-- Các nút thao tác lớn dễ bấm trên cả điện thoại & PC -->
+                <div class="flex items-center gap-2 pt-1 sm:pt-0 shrink-0">
+                    ${item.status === 'done' ? `
+                        <button type="button" data-action="preview" data-id="${item.id}" class="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs font-semibold border border-slate-700 transition flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span>Xem</span>
+                        </button>
+                        <button type="button" data-action="download" data-id="${item.id}" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-semibold shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                            <span>Tải MP4</span>
+                        </button>
+                    ` : `
+                        <button type="button" data-action="retry" data-id="${item.id}" ${item.status === 'processing' ? 'disabled' : ''} class="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 active:scale-95 text-white text-xs font-semibold transition">
+                            Chuyển đổi
+                        </button>
+                    `}
+                    <button type="button" data-action="remove" data-id="${item.id}" title="Xóa khỏi danh sách" class="p-2.5 rounded-xl bg-slate-800/70 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700/70 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Thanh tiến trình -->
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-3">
+                <div class="h-full ${progressColor} transition-all duration-200 rounded-full" style="width: ${item.progress}%"></div>
+            </div>
+        `;
+    }
+
+    // =====================================================================
+    // SỰ KIỆN TƯƠNG TÁC
+    // =====================================================================
+    dropZone.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        fileInput.click();
+    });
+
+    btnPickFiles.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.click();
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        addFiles(e.target.files);
+        fileInput.value = ''; // Cho phép chọn lại cùng file nếu muốn
+    });
+
+    // Kéo thả file
+    ['dragenter', 'dragover'].forEach(evtName => {
+        dropZone.addEventListener(evtName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.add('drop-zone-active');
+        });
+    });
+
+    ['dragleave', 'drop'].forEach(evtName => {
+        dropZone.addEventListener(evtName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.remove('drop-zone-active');
+        });
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        const droppedFiles = e.dataTransfer?.files;
+        if (droppedFiles && droppedFiles.length > 0) {
+            addFiles(droppedFiles);
+        }
+    });
+
+    // Sự kiện nút trên từng thẻ file (Event Delegation)
+    fileListContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        const index = state.files.findIndex(f => f.id === id);
+        if (index === -1) return;
+        const item = state.files[index];
+
+        if (action === 'preview') {
+            openPreview(item);
+        } else if (action === 'download' && item.result) {
+            triggerDownload(item.result.url, getMp4FileName(item.name));
+        } else if (action === 'retry') {
+            convertSingleFile(item);
+        } else if (action === 'remove') {
+            if (item.result && item.result.url) {
+                URL.revokeObjectURL(item.result.url);
+            }
+            state.files.splice(index, 1);
+            renderFileList();
+        }
+    });
+
+    // Chuyển đổi tất cả (áp dụng mức FPS mới chọn)
+    btnConvertAll.addEventListener('click', () => {
+        convertAllPending(true);
+    });
+
+    // Tải tất cả file đã chuyển đổi xong
+    btnDownloadAll.addEventListener('click', async () => {
+        const doneFiles = state.files.filter(f => f.status === 'done' && f.result);
+        if (doneFiles.length === 0) return;
+
+        showToast(`Đang tải xuống ${doneFiles.length} file MP4...`, 'info');
+        for (let i = 0; i < doneFiles.length; i++) {
+            const item = doneFiles[i];
+            triggerDownload(item.result.url, getMp4FileName(item.name));
+            // Tạo khoảng nghỉ ngắn để trình duyệt (đặc biệt là Safari/Chrome) không chặn tải nhiều file liên tiếp
+            await new Promise(r => setTimeout(r, 350));
+        }
+    });
+
+    // Xóa toàn bộ danh sách
+    btnClearAll.addEventListener('click', () => {
+        for (const item of state.files) {
+            if (item.result && item.result.url) {
+                URL.revokeObjectURL(item.result.url);
+            }
+        }
+        state.files = [];
+        renderFileList();
+    });
+
+    // Đóng mở Modal Preview
+    btnClosePreview.addEventListener('click', closePreview);
+    btnClosePreviewBottom.addEventListener('click', closePreview);
+    previewModal.addEventListener('click', (e) => {
+        if (e.target === previewModal) closePreview();
+    });
+
+    // Đóng mở Modal Hướng dẫn Offline
+    btnShowGuide.addEventListener('click', () => guideModal.classList.remove('hidden'));
+    btnCloseGuide.addEventListener('click', () => guideModal.classList.add('hidden'));
+    guideModal.addEventListener('click', (e) => {
+        if (e.target === guideModal) guideModal.classList.add('hidden');
+    });
+
+    // Tải chính file HTML ứng dụng về máy để dùng Offline mãi mãi
+    btnDownloadAppHtml.addEventListener('click', () => {
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, 'Chuyen-Doi-H264-Sang-MP4-Offline.html');
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        showToast('Đã tải bản Offline (.HTML) về máy!', 'success');
+    });
+    </script>
+</body>
+</html>
